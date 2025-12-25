@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voyage Ultimate - Stable Edition</title>
+
+  <link rel="stylesheet" href="index.css">
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.css" />
+  <script src="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.js"></script>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <!-- Leaflet Routing Machine CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+</head>
+
+<body>
+
+  <header>
+    <div class="brand">
+      <i class="fa-solid fa-route"></i> Voyage
+    </div>
+    <div class="header-actions" style="display: flex; gap: 0.5rem;">
+      <input type="file" id="file-input" accept=".json">
+
+      <button class="icon-btn" id="btn-dark-mode" onclick="app.toggleDarkMode()" title="Toggle Dark Mode"><i
+          class="fa-solid fa-moon"></i></button>
+
+      <div class="row-btns">
+        <button class="icon-btn active-mode" id="btn-view-list" onclick="app.setViewMode('list')"><i
+            class="fa-solid fa-list"></i></button>
+        <button class="icon-btn" id="btn-view-timeline" onclick="app.setViewMode('timeline')"><i
+            class="fa-solid fa-calendar-days"></i></button>
+      </div>
+
+
+      <!-- <button onclick="app.shareData()" title="Copy to Clipboard"><i class="fa-solid fa-share-nodes"></i></button>
+      <button onclick="document.getElementById('paste-input').click()" title="Paste JSON"><i
+          class="fa-solid fa-paste"></i></button>
+      <input type="text" id="paste-input" onchange="app.pasteData(this)" placeholder="Paste JSON here"> -->
+
+      <div class="row-btns">
+        <button title="Load data" onclick="document.getElementById('file-input').click()"><i
+            class="fa-solid fa-upload"></i></button>
+        <button title="Export data" onclick="app.exportData()"><i class="fa-solid fa-download"></i></button>
+      </div>
+
+      <button class="primary" onclick="app.openNewTripModal()"><i class="fa-solid fa-plus"></i> New Trip</button>
+    </div>
+  </header>
+
+  <div class="app-container">
+    <aside>
+      <div class="sidebar-header">
+        <span class="sidebar-title">My Trips</span>
+        <small id="trip-count" style="color: var(--text-muted)">0 trips</small>
+      </div>
+      <div class="trip-list" id="trip-list">
+        <div id="empty-state" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+          <i class="fa-regular fa-map" style="font-size: 2rem; margin-bottom: 0.5rem; display:block;"></i>
+          <p>No trips yet.</p>
+        </div>
+      </div>
+    </aside>
+    <main>
+      <div id="map"></div>
+    </main>
+  </div>
+
+  <!-- Modal: New Trip -->
+  <div class="modal-overlay" id="modal-trip">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="trip-modal-title">Create New Trip</h3>
+        <button class="close-modal" onclick="app.closeModals()">&times;</button>
+      </div>
+      <form id="form-trip">
+        <div class="form-group">
+          <label>Trip Name</label>
+          <input type="text" id="trip-name" placeholder="e.g., Europe 2024" required>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea id="trip-desc" placeholder="Overview..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Cover Image URL (Optional)</label>
+          <input type="url" id="trip-cover" placeholder="https://...">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="danger" id="btn-delete-trip" style="display:none;"
+            onclick="app.deleteCurrentTrip()">Delete Trip</button>
+          <div style="flex:1"></div>
+          <button type="button" onclick="app.closeModals()">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit Location -->
+  <div class="modal-overlay" id="modal-location">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="loc-modal-title">Add Location</h3>
+        <button class="close-modal" onclick="app.closeModals()">&times;</button>
+      </div>
+      <form id="form-location">
+        <input type="hidden" id="loc-edit-index">
+        <input type="hidden" id="loc-lat">
+        <input type="hidden" id="loc-lng">
+
+        <div class="form-group">
+          <label>Place Name <i class="fa-solid fa-spinner spinner" id="fetch-spinner" style="display:none;"></i></label>
+          <div class="input-with-btn">
+            <input type="text" id="loc-name" required placeholder="Click map to fetch">
+            <button type="button" class="magic-btn" title="Auto Fetch from Wikipedia" onclick="app.autoFetchWiki()">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-row" style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:1">
+            <label>Category</label>
+            <select id="loc-cat-id" required></select>
+          </div>
+          <div class="form-group" style="flex:1">
+            <label>Date</label>
+            <input type="date" id="loc-date">
+          </div>
+        </div>
+
+        <div class="form-row" style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:1">
+            <label>Price</label>
+            <input type="text" id="loc-price" placeholder="$50">
+          </div>
+          <div class="form-group" style="flex:1">
+            <label>Hours</label>
+            <input type="text" id="loc-hours" placeholder="9am - 5pm">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Image URLs (comma separated)</label>
+          <textarea id="loc-images" rows="2"
+            placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>External Link (Tickets/Web)</label>
+          <input type="url" id="loc-link" placeholder="https://...">
+        </div>
+
+        <div class="form-group">
+          <label>Notes</label>
+          <textarea id="loc-notes" rows="3" placeholder="Details..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="danger" id="btn-delete-loc" style="display:none;"
+            onclick="app.handleDeleteFromModal()">Delete</button>
+          <div style="flex:1"></div>
+          <button type="button" onclick="app.closeModals()">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="modal-overlay" id="modal-lightbox" style="z-index: 2000;">
+    <button class="lightbox-nav lb-prev" onclick="app.lightboxNav(-1)">&#10094;</button>
+    <img id="lightbox-img" src="" alt="Full view">
+    <button class="lightbox-nav lb-next" onclick="app.lightboxNav(1)">&#10095;</button>
+    <button class="close-modal" onclick="app.closeLightbox()"
+      style="position:absolute; top:10px; right:10px; color:white; font-size:2rem;">&times;</button>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+  <script src="index.js"></script>
+</body>
+
+</html>
